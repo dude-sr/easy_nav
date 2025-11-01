@@ -18,45 +18,93 @@ export class LinkHints {
   }
 
   private isClickable(element: HTMLElement): boolean {
-    // Check if element is clickable
+    // Skip hidden or very small elements
+    const rect = element.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) {
+      return false;
+    }
+    
+    // Skip SVG elements unless they're inside a clickable container
     const tagName = element.tagName.toLowerCase();
+    if (tagName === 'svg' || tagName === 'path' || tagName === 'circle' || tagName === 'rect' || tagName === 'g') {
+      // Only consider SVG elements if their parent is clearly clickable
+      const parent = element.parentElement;
+      if (parent && parent.tagName.toLowerCase() === 'a') {
+        return true;
+      }
+      return false;
+    }
+    
+    // Always include these interactive elements
     const clickableTags = ['a', 'button', 'input', 'select', 'textarea'];
     
     if (clickableTags.includes(tagName)) {
-      if (tagName === 'input' || tagName === 'button') {
+      if (tagName === 'input') {
         const type = element.getAttribute('type');
-        if (type === 'hidden' || type === 'submit') {
-          return true;
+        // Skip hidden inputs
+        if (type === 'hidden') {
+          return false;
         }
+        // Include other input types (text, checkbox, radio, submit, etc.)
+        return true;
       }
+      // Include buttons, selects, textareas, and links
       return true;
     }
     
-    // Check for click handlers
-    const hasOnClick = element.getAttribute('onclick') !== null;
-    const hasPointerEvents = window.getComputedStyle(element).cursor === 'pointer';
-    const hasRoleButton = element.getAttribute('role') === 'button' || element.getAttribute('role') === 'link';
+    // Check for explicit interactive attributes
+    const hasRole = element.getAttribute('role');
+    if (hasRole === 'button' || hasRole === 'link' || hasRole === 'tab' || hasRole === 'menuitem') {
+      return true;
+    }
     
-    // Check if element or parent has click handler
-    let current: HTMLElement | null = element;
-    while (current) {
-      if (current.onclick !== null) {
+    // Check for tabindex (positive values indicate interactive elements)
+    const tabIndex = element.getAttribute('tabindex');
+    if (tabIndex && parseInt(tabIndex) >= 0) {
+      return true;
+    }
+    
+    // Check for click handlers on the element itself (not just parent)
+    if (element.onclick !== null || element.getAttribute('onclick') !== null) {
+      // But verify it's not just a decorative element
+      const style = window.getComputedStyle(element);
+      if (style.cursor === 'pointer' || style.cursor === 'grab') {
+        return true;
+      }
+    }
+    
+    // Check parent for clickability (for elements inside clickable containers)
+    let current: HTMLElement | null = element.parentElement;
+    let depth = 0;
+    while (current && depth < 3) { // Only check up to 3 levels deep
+      const parentTag = current.tagName.toLowerCase();
+      if (parentTag === 'a' || parentTag === 'button') {
+        return true;
+      }
+      if (current.onclick !== null && current.getBoundingClientRect().width >= 20 && current.getBoundingClientRect().height >= 20) {
         return true;
       }
       current = current.parentElement;
+      depth++;
     }
     
-    return hasOnClick || hasPointerEvents || hasRoleButton || false;
+    return false;
   }
 
   private getClickableElements(): HTMLElement[] {
     const elements: HTMLElement[] = [];
+    const seen = new WeakSet<HTMLElement>();
     const walker = document.createTreeWalker(
       document.body,
       NodeFilter.SHOW_ELEMENT,
       {
         acceptNode: (node) => {
           const element = node as HTMLElement;
+          
+          // Skip if we've already processed this element
+          if (seen.has(element)) {
+            return NodeFilter.FILTER_REJECT;
+          }
           
           // Skip hidden elements
           if (element.offsetParent === null) {
@@ -65,11 +113,28 @@ export class LinkHints {
           
           // Skip elements with negative z-index or display none
           const style = window.getComputedStyle(element);
-          if (style.display === 'none' || style.visibility === 'hidden') {
+          if (style.display === 'none' || style.visibility === 'hidden' || style.pointerEvents === 'none') {
             return NodeFilter.FILTER_REJECT;
           }
           
+          // Check if element is clickable
           if (this.isClickable(element)) {
+            // For elements inside clickable parents, prefer the parent
+            const parent = element.parentElement;
+            if (parent && this.isClickable(parent)) {
+              const parentTag = parent.tagName.toLowerCase();
+              const elementTag = element.tagName.toLowerCase();
+              
+              // If parent is a link/button, prefer parent unless child is also interactive
+              if ((parentTag === 'a' || parentTag === 'button') && 
+                  elementTag !== 'a' && elementTag !== 'button' && 
+                  !element.onclick && !element.getAttribute('onclick')) {
+                // Skip child, will get parent instead
+                return NodeFilter.FILTER_SKIP;
+              }
+            }
+            
+            seen.add(element);
             return NodeFilter.FILTER_ACCEPT;
           }
           
@@ -80,7 +145,13 @@ export class LinkHints {
     
     let node;
     while ((node = walker.nextNode())) {
-      elements.push(node as HTMLElement);
+      const element = node as HTMLElement;
+      
+      // Final check: ensure element has reasonable size
+      const rect = element.getBoundingClientRect();
+      if (rect.width >= 10 && rect.height >= 10) {
+        elements.push(element);
+      }
     }
     
     return elements;
@@ -162,7 +233,7 @@ export class LinkHints {
     });
   }
 
-  private hideHints() {
+  private hideHints(clearInput: boolean = false) {
     if (this.hintOverlay) {
       this.hintOverlay.remove();
       this.hintOverlay = null;
@@ -171,8 +242,11 @@ export class LinkHints {
     // Remove all hint overlays
     document.querySelectorAll('.easy-nav-hint').forEach((el) => el.remove());
     
-    this.hints.clear();
-    this.currentInput = '';
+    // Only clear hints map if we're completely hiding (not just filtering)
+    if (clearInput) {
+      this.hints.clear();
+      this.currentInput = '';
+    }
   }
 
   private clickElement(hint: string) {
@@ -251,6 +325,7 @@ export class LinkHints {
         // No match - reset and show all hints again
         console.log('[Easy Nav Link Hints] No match, resetting');
         this.currentInput = '';
+        this.hideHints(true); // Clear everything
         this.showHints();
       } else {
         // Multiple matches - filter to show only matching hints
@@ -265,19 +340,31 @@ export class LinkHints {
   }
 
   private updateHints() {
-    this.hideHints();
+    // Only remove the visual overlays, don't clear the hints map or input
+    if (this.hintOverlay) {
+      this.hintOverlay.remove();
+      this.hintOverlay = null;
+    }
+    
+    // Remove all hint overlays
+    document.querySelectorAll('.easy-nav-hint').forEach((el) => el.remove());
     
     if (this.currentInput === '') {
       this.showHints();
       return;
     }
     
-    // Show only matching hints
+    // Show only matching hints from the original hints map
     const matchingItems = Array.from(this.hints.entries()).filter(([hint]) =>
       hint.toLowerCase().startsWith(this.currentInput.toLowerCase())
     );
     
     if (matchingItems.length > 0) {
+      // Create new overlay container
+      this.hintOverlay = document.createElement('div');
+      this.hintOverlay.className = 'easy-nav-hints-container';
+      document.body.appendChild(this.hintOverlay);
+      
       matchingItems.forEach(([hint, item]) => {
         this.createHintOverlay(hint, item.rect);
       });
@@ -294,7 +381,7 @@ export class LinkHints {
   deactivate() {
     this.active = false;
     this.currentInput = ''; // Reset input when deactivating
-    this.hideHints();
+    this.hideHints(true); // Clear everything when deactivating
   }
 }
 
