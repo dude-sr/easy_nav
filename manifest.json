@@ -11,19 +11,20 @@
     "<all_urls>"
   ],
   "background": {
-    "service_worker": "background/service-worker.js",
+    "service_worker": "src/background/service-worker.ts",
     "type": "module"
   },
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["content/content.js"],
-      "css": ["content/content.css"],
-      "run_at": "document_end"
+      "js": ["src/content/content.ts"],
+      "css": ["src/styles/content.css"],
+      "run_at": "document_idle",
+      "all_frames": false
     }
   ],
   "action": {
-    "default_popup": "popup/popup.html",
+    "default_popup": "src/popup/popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",
@@ -37,7 +38,7 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["content/content.css"],
+      "resources": ["src/styles/content.css"],
       "matches": ["<all_urls>"]
     }
   ]

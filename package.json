@@ -18,6 +18,7 @@
   "author": "",
   "license": "MIT",
   "devDependencies": {
+    "@crxjs/vite-plugin": "^2.2.1",
     "@types/chrome": "^0.0.268",
     "@types/node": "^20.10.0",
     "@vitejs/plugin-vue": "^5.0.0",
@@ -25,7 +26,5 @@
     "vite": "^5.0.8",
     "vue": "^3.4.3",
     "vue-tsc": "^1.8.27"
-  },
-  "dependencies": {}
+  }
 }
-

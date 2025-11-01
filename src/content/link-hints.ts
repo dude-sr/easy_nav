@@ -228,21 +228,33 @@ export class LinkHints {
     if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
       event.preventDefault();
       event.stopPropagation();
-      this.currentInput += event.key.toLowerCase();
+      event.stopImmediatePropagation();
       
-      // Check if we have a match
+      const char = event.key.toLowerCase();
+      const previousInput = this.currentInput;
+      this.currentInput += char;
+      
+      console.log('[Easy Nav Link Hints] Key pressed:', char, 'Current input:', this.currentInput);
+      
+      // Get all hints that start with current input
       const matchingHints = Array.from(this.hints.keys()).filter((hint) =>
         hint.toLowerCase().startsWith(this.currentInput)
       );
       
+      console.log('[Easy Nav Link Hints] Matching hints:', matchingHints.length, matchingHints);
+      
       if (matchingHints.length === 1) {
+        // Exact match - click it
+        console.log('[Easy Nav Link Hints] Exact match found, clicking:', matchingHints[0]);
         this.clickElement(matchingHints[0]);
       } else if (matchingHints.length === 0) {
-        // No match, reset
+        // No match - reset and show all hints again
+        console.log('[Easy Nav Link Hints] No match, resetting');
         this.currentInput = '';
         this.showHints();
       } else {
-        // Multiple matches, filter hints
+        // Multiple matches - filter to show only matching hints
+        console.log('[Easy Nav Link Hints] Multiple matches, filtering hints');
         this.updateHints();
       }
       
@@ -274,12 +286,14 @@ export class LinkHints {
 
   activate() {
     this.active = true;
+    this.currentInput = ''; // Reset input when activating
     this.loadSettings();
     this.showHints();
   }
 
   deactivate() {
     this.active = false;
+    this.currentInput = ''; // Reset input when deactivating
     this.hideHints();
   }
 }

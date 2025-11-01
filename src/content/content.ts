@@ -1,3 +1,7 @@
+// Log immediately to verify script is loaded - using multiple methods
+console.log('[Easy Nav] Content script file loaded');
+console.error('[Easy Nav] ERROR TEST - If you see this, console works');
+
 import { onMessage } from '@/shared/messaging';
 import { getFeatureFlags, onSettingsChanged } from '@/shared/storage';
 import { ACTIVATION_KEY } from '@/shared/constants';
@@ -41,10 +45,37 @@ async function initializeFeatures() {
 // Handle keyboard events
 function handleKeyDown(event: KeyboardEvent) {
   // Check for activation key (Alt+K)
-  if (event.altKey && event.key.toLowerCase() === 'k' && !event.ctrlKey && !event.shiftKey && !event.metaKey) {
+  // Try multiple detection methods for compatibility
+  const key = event.key?.toLowerCase();
+  const code = event.code?.toLowerCase();
+  const keyCode = event.keyCode;
+  console.log('event', event);
+  // Debug logging
+  if (event.altKey && (key === 'k' || code === 'keyk' || keyCode === 75)) {
+    console.log('[Easy Nav] Alt+K detected! Details:', {
+      key,
+      code,
+      keyCode,
+      shiftKey: event.shiftKey,
+      ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey
+    });
+  }
+  
+  const isAltK = event.altKey && 
+                 (key === 'k' || code === 'keyk' || keyCode === 75) && 
+                 !event.ctrlKey && 
+                 !event.shiftKey &&
+                 !event.metaKey;
+  
+  if (isAltK) {
+    console.log('[Easy Nav] Alt+K ACTIVATION TRIGGERED!');
     event.preventDefault();
     event.stopPropagation();
+    event.stopImmediatePropagation();
     isActivated = !isActivated;
+    
+    console.log('[Easy Nav] Activation toggled:', isActivated);
     
     if (!isActivated) {
       // Deactivate all features
@@ -55,6 +86,14 @@ function handleKeyDown(event: KeyboardEvent) {
         commandPaletteInstance.deactivate();
       }
       currentFeature = null;
+    } else {
+      console.log('[Easy Nav] Navigation mode activated. Features:', featureFlags);
+      // Show visual feedback
+      const indicator = document.createElement('div');
+      indicator.textContent = 'Easy Nav Activated';
+      indicator.style.cssText = 'position:fixed;top:10px;right:10px;background:#667eea;color:white;padding:10px 20px;border-radius:5px;z-index:999999;font-family:sans-serif;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,0.3);';
+      document.body.appendChild(indicator);
+      setTimeout(() => indicator.remove(), 2000);
     }
     return;
   }
@@ -68,30 +107,38 @@ function handleKeyDown(event: KeyboardEvent) {
     return;
   }
   
-  // Handle feature activation keys
-  if (featureFlags.linkHints && linkHintsInstance) {
-    if (linkHintsInstance.handleKey(event)) {
-      if (currentFeature && currentFeature !== 'linkHints') {
-        // Deactivate other feature
-        if (commandPaletteInstance) {
-          commandPaletteInstance.deactivate();
-        }
-      }
-      currentFeature = 'linkHints';
+  // If a feature is active, give it priority to handle all keys
+  if (currentFeature === 'linkHints' && linkHintsInstance) {
+    const handled = linkHintsInstance.handleKey(event);
+    if (handled) {
+      // Prevent event from propagating to page
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
       return;
     }
   }
   
-  if (featureFlags.commandPalette && commandPaletteInstance) {
+  if (currentFeature === 'commandPalette' && commandPaletteInstance) {
     if (commandPaletteInstance.handleKey(event)) {
-      if (currentFeature && currentFeature !== 'commandPalette') {
-        // Deactivate other feature
-        if (linkHintsInstance) {
-          linkHintsInstance.deactivate();
-        }
-      }
-      currentFeature = 'commandPalette';
       return;
+    }
+  }
+  
+  // Handle feature activation keys (only if no feature is currently active)
+  if (!currentFeature) {
+    if (featureFlags.linkHints && linkHintsInstance) {
+      if (linkHintsInstance.handleKey(event)) {
+        currentFeature = 'linkHints';
+        return;
+      }
+    }
+    
+    if (featureFlags.commandPalette && commandPaletteInstance) {
+      if (commandPaletteInstance.handleKey(event)) {
+        currentFeature = 'commandPalette';
+        return;
+      }
     }
   }
   
@@ -132,13 +179,44 @@ onMessage((message) => {
 });
 
 // Initialize when DOM is ready
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => {
-    initializeFeatures();
+async function init() {
+  try {
+    console.log('[Easy Nav] Initializing content script...');
+    await initializeFeatures();
+    console.log('[Easy Nav] Content script initialized. Features:', featureFlags);
+    
+    // Add event listener with capture phase for early interception
+    // Also add to window for better compatibility
+    window.addEventListener('keydown', handleKeyDown, true);
     document.addEventListener('keydown', handleKeyDown, true);
-  });
+    
+    // DEBUG: Log ALL keydown events to see what's happening
+    window.addEventListener('keydown', (e) => {
+      if (e.altKey) {
+        console.log('[Easy Nav DEBUG] Alt key pressed:', {
+          key: e.key,
+          code: e.code,
+          keyCode: e.keyCode,
+          altKey: e.altKey,
+          ctrlKey: e.ctrlKey,
+          shiftKey: e.shiftKey,
+          metaKey: e.metaKey,
+          target: e.target?.constructor?.name || 'unknown'
+        });
+      }
+    }, { capture: true, passive: true });
+    
+    console.log('[Easy Nav] Event listeners attached. Ready for Alt+K');
+    console.log('[Easy Nav] Try pressing Alt+K and check console for debug messages');
+  } catch (error) {
+    console.error('[Easy Nav] Error during initialization:', error);
+  }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
 } else {
-  initializeFeatures();
-  document.addEventListener('keydown', handleKeyDown, true);
+  // Already loaded, initialize immediately
+  init();
 }
 

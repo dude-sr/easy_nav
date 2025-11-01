@@ -1,3 +1,5 @@
+import type { ExtensionSettings } from './types';
+
 // Activation key combination
 export const ACTIVATION_KEY = 'Alt+K';
 
