@@ -8,12 +8,13 @@ import { ACTIVATION_KEY } from '@/shared/constants';
 import { LinkHints } from './link-hints';
 import { CommandPalette } from './command-palette';
 import { Shortcuts } from './shortcuts';
+import { ScrollPicker } from './scroll-picker';
 import type { FeatureFlags } from '@/shared/types';
 import '@/styles/content.css';
 
 // State management
 let isActivated = false;
-let currentFeature: 'linkHints' | 'commandPalette' | null = null;
+let currentFeature: 'linkHints' | 'commandPalette' | 'scrollPicker' | null = null;
 let featureFlags: FeatureFlags = {
   linkHints: false,
   commandPalette: false,
@@ -23,6 +24,7 @@ let featureFlags: FeatureFlags = {
 let linkHintsInstance: LinkHints | null = null;
 let commandPaletteInstance: CommandPalette | null = null;
 let shortcutsInstance: Shortcuts | null = null;
+let scrollPickerInstance: ScrollPicker | null = null;
 
 // Initialize features
 async function initializeFeatures() {
@@ -40,6 +42,8 @@ async function initializeFeatures() {
   if (featureFlags.shortcuts) {
     shortcutsInstance = new Shortcuts();
   }
+
+  scrollPickerInstance = new ScrollPicker();
 }
 
 // Handle keyboard events
@@ -124,7 +128,20 @@ function handleKeyDown(event: KeyboardEvent) {
       return;
     }
   }
-  
+
+  if (currentFeature === 'scrollPicker' && scrollPickerInstance) {
+    const handled = scrollPickerInstance.handleKey(event);
+    if (!scrollPickerInstance.isActive) {
+      currentFeature = null;
+    }
+    if (handled) {
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      return;
+    }
+  }
+
   // Handle feature activation keys (only if no feature is currently active)
   if (!currentFeature) {
     if (featureFlags.linkHints && linkHintsInstance) {
@@ -133,12 +150,20 @@ function handleKeyDown(event: KeyboardEvent) {
         return;
       }
     }
-    
+
     if (featureFlags.commandPalette && commandPaletteInstance) {
       if (commandPaletteInstance.handleKey(event)) {
         currentFeature = 'commandPalette';
         return;
       }
+    }
+
+    if (event.key.toLowerCase() === 's' && scrollPickerInstance) {
+      event.preventDefault();
+      event.stopPropagation();
+      scrollPickerInstance.activate();
+      currentFeature = 'scrollPicker';
+      return;
     }
   }
   
@@ -154,6 +179,9 @@ function handleKeyDown(event: KeyboardEvent) {
     }
     if (commandPaletteInstance) {
       commandPaletteInstance.deactivate();
+    }
+    if (scrollPickerInstance) {
+      scrollPickerInstance.deactivate();
     }
   }
 }
