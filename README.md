@@ -4,10 +4,33 @@ A cross-browser (Chrome/Firefox) keyboard navigation extension that helps users 
 
 ## Features
 
-- **Link Hints**: Show hints on clickable elements for quick navigation
-- **Command Palette**: Search and execute commands quickly
-- **Keyboard Shortcuts**: Customizable keyboard shortcuts for common navigation actions
-- **User Configurable**: All features can be enabled/disabled individually
+### Navigation Mode
+Press `Alt+K` to toggle navigation mode on/off. A brief on-screen indicator confirms activation. While active, the keys below trigger the extension's features instead of the page's default behavior; `Escape` exits navigation mode (and cancels any active feature) at any time.
+
+### Link Hints (`f`)
+Overlays a keyboard-reachable hint (e.g. `a`, `b`, `aa`) on every clickable element in the viewport — links, buttons, inputs, and elements with interactive ARIA roles or `tabindex`. Type the hint's letters to click that element.
+- Candidate detection walks the DOM once, skipping hidden/zero-size elements
+- Deduplicates nested interactive elements (keeps the outermost), same-href links (keeps the largest), and overlapping hints within 8px of each other (keeps the larger element)
+- Hint character set and activation key are configurable
+- `Backspace` removes the last typed character; typing a non-matching character resets and re-shows all hints
+
+### Command Palette (`p`)
+Opens a fuzzy-searchable command list (matches on name, description, or keywords). Navigate results with `↑`/`↓`, run the highlighted command with `Enter`, or click an entry. Built-in commands include:
+- **Page**: Scroll to Top, Scroll to Bottom, Reload Page, Go Back, Go Forward, Focus Search Box, Toggle Reader Mode
+- **Cursor & content navigation**: Move to Beginning/End of Paragraph, Next/Previous Paragraph, Next/Previous Header, Select Paragraph, Select Header — these place the text cursor (or selection) at the target so native browser shortcuts (`Shift+Arrow`, `Ctrl+C`, etc.) can be used afterward
+- Focus and text selection in the previously active element are restored when the palette closes
+
+### Scroll Picker (`s`)
+Finds every scrollable region on the page — the main window plus any element with scrollable overflow that's currently visible — and labels each with a single-letter hint. Typing a hint "locks" scrolling to that target:
+- `j`/`↓` and `k`/`↑` scroll by a fixed amount; `d`/`PageDown` and `u`/`PageUp` scroll by a page
+- The locked element is outlined and a status bar shows the active shortcuts
+- `Escape` unlocks and exits
+
+### Keyboard Shortcuts
+Vim-style shortcuts for scrolling, active even outside navigation mode: `j`/`k`/`h`/`l` (scroll down/up/left/right), `gg`/`G` (top/bottom), `u`/`d` (page up/down). Multi-key sequences are buffered with a 1-second timeout. Shortcuts are ignored while typing in inputs, textareas, or contenteditable elements, and every mapping can be individually enabled/disabled or reassigned.
+
+### Settings Popup
+Click the toolbar icon to enable/disable Link Hints, Command Palette, and Keyboard Shortcuts independently, and to customize the activation key for Link Hints and Command Palette. Changes apply immediately to all open tabs.
 
 ## Installation
 
@@ -41,7 +64,8 @@ This will watch for file changes and rebuild automatically.
 1. **Activate Navigation Mode**: Press `Alt+K` to activate navigation mode
 2. **Link Hints**: While in navigation mode, press `f` (or your configured key) to show hints on clickable elements, then type the hint letters to navigate
 3. **Command Palette**: While in navigation mode, press `p` (or your configured key) to open the command palette
-4. **Exit**: Press `Escape` to exit navigation mode or cancel any active feature
+4. **Scroll Picker**: While in navigation mode, press `s` to label scrollable regions, then type a hint to lock scrolling to it (`j`/`k`/`d`/`u` to scroll)
+5. **Exit**: Press `Escape` to exit navigation mode or cancel any active feature
 
 ## Configuration
 
@@ -95,4 +119,3 @@ easy_nav/
 ## License
 
 MIT
-
