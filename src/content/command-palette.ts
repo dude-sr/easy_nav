@@ -90,32 +90,193 @@ export class CommandPalette {
         keywords: ['reader', 'read'],
       },
       {
-        id: 'select-word',
-        name: 'Select Word at Cursor',
-        description: 'Select the word at the current cursor position',
-        action: () => this.selectWord(),
-        keywords: ['select', 'word', 'text'],
+        id: 'move-to-paragraph-start',
+        name: 'Move to Beginning of Paragraph',
+        description: 'Place cursor at the start of the current paragraph',
+        action: () => {
+          try {
+            const paragraph = this.findCurrentParagraph(this.previousActiveElement);
+            if (paragraph) {
+              if (this.moveCursorToElement(paragraph, 'start')) {
+                this.showNotification('Moved to beginning of paragraph');
+              } else {
+                this.showNotification('Failed to move cursor');
+              }
+            } else {
+              this.showNotification('No paragraph found');
+            }
+          } catch (error) {
+            console.error('[Easy Nav] Error moving to paragraph start:', error);
+            this.showNotification('Failed to move to paragraph start');
+          }
+        },
+        keywords: ['move', 'paragraph', 'start', 'beginning', 'begin'],
       },
       {
-        id: 'select-line',
-        name: 'Select Line',
-        description: 'Select the line containing the cursor',
-        action: () => this.selectLine(),
-        keywords: ['select', 'line', 'text'],
+        id: 'move-to-paragraph-end',
+        name: 'Move to End of Paragraph',
+        description: 'Place cursor at the end of the current paragraph',
+        action: () => {
+          try {
+            const paragraph = this.findCurrentParagraph(this.previousActiveElement);
+            if (paragraph) {
+              if (this.moveCursorToElement(paragraph, 'end')) {
+                this.showNotification('Moved to end of paragraph');
+              } else {
+                this.showNotification('Failed to move cursor');
+              }
+            } else {
+              this.showNotification('No paragraph found');
+            }
+          } catch (error) {
+            console.error('[Easy Nav] Error moving to paragraph end:', error);
+            this.showNotification('Failed to move to paragraph end');
+          }
+        },
+        keywords: ['move', 'paragraph', 'end'],
       },
       {
-        id: 'select-all-text',
-        name: 'Select All Text',
-        description: 'Select all visible text on the page',
-        action: () => this.selectAllText(),
-        keywords: ['select', 'all', 'text', 'everything'],
+        id: 'next-paragraph',
+        name: 'Next Paragraph',
+        description: 'Move cursor to the start of the next paragraph',
+        action: () => {
+          try {
+            const target = this.findNearestParagraph('next');
+            if (target) {
+              if (this.moveCursorToElement(target, 'start')) {
+                this.showNotification('Moved to next paragraph');
+              } else {
+                this.showNotification('Failed to move cursor');
+              }
+            } else {
+              this.showNotification('No next paragraph found');
+            }
+          } catch (error) {
+            console.error('[Easy Nav] Error moving to next paragraph:', error);
+            this.showNotification('Failed to move to next paragraph');
+          }
+        },
+        keywords: ['next', 'paragraph', 'forward', 'down'],
       },
       {
-        id: 'copy-selection',
-        name: 'Copy Selection',
-        description: 'Copy currently selected text to clipboard',
-        action: () => this.copySelection(),
-        keywords: ['copy', 'clipboard', 'selection'],
+        id: 'prev-paragraph',
+        name: 'Previous Paragraph',
+        description: 'Move cursor to the start of the previous paragraph',
+        action: () => {
+          try {
+            const target = this.findNearestParagraph('prev');
+            if (target) {
+              if (this.moveCursorToElement(target, 'start')) {
+                this.showNotification('Moved to previous paragraph');
+              } else {
+                this.showNotification('Failed to move cursor');
+              }
+            } else {
+              this.showNotification('No previous paragraph found');
+            }
+          } catch (error) {
+            console.error('[Easy Nav] Error moving to previous paragraph:', error);
+            this.showNotification('Failed to move to previous paragraph');
+          }
+        },
+        keywords: ['previous', 'paragraph', 'back', 'up'],
+      },
+      {
+        id: 'next-header',
+        name: 'Next Header',
+        description: 'Move cursor to the next heading (h1-h6)',
+        action: () => {
+          try {
+            const target = this.findNearestHeader('next');
+            if (target) {
+              if (this.moveCursorToElement(target, 'start')) {
+                const tagName = target.tagName.toLowerCase();
+                this.showNotification(`Moved to next ${tagName}`);
+              } else {
+                this.showNotification('Failed to move cursor');
+              }
+            } else {
+              this.showNotification('No next header found');
+            }
+          } catch (error) {
+            console.error('[Easy Nav] Error moving to next header:', error);
+            this.showNotification('Failed to move to next header');
+          }
+        },
+        keywords: ['next', 'header', 'heading', 'h1', 'h2', 'forward'],
+      },
+      {
+        id: 'prev-header',
+        name: 'Previous Header',
+        description: 'Move cursor to the previous heading',
+        action: () => {
+          try {
+            const target = this.findNearestHeader('prev');
+            if (target) {
+              if (this.moveCursorToElement(target, 'start')) {
+                const tagName = target.tagName.toLowerCase();
+                this.showNotification(`Moved to previous ${tagName}`);
+              } else {
+                this.showNotification('Failed to move cursor');
+              }
+            } else {
+              this.showNotification('No previous header found');
+            }
+          } catch (error) {
+            console.error('[Easy Nav] Error moving to previous header:', error);
+            this.showNotification('Failed to move to previous header');
+          }
+        },
+        keywords: ['previous', 'header', 'heading', 'back'],
+      },
+      {
+        id: 'select-paragraph',
+        name: 'Select Paragraph',
+        description: 'Select the entire current paragraph',
+        action: () => {
+          try {
+            const paragraph = this.findCurrentParagraph(this.previousActiveElement);
+            if (paragraph) {
+              if (this.selectElementText(paragraph)) {
+                const text = paragraph.textContent || '';
+                const preview = text.substring(0, 30);
+                this.showNotification(`Selected paragraph: "${preview}${text.length > 30 ? '...' : ''}"`);
+              } else {
+                this.showNotification('Failed to select paragraph');
+              }
+            } else {
+              this.showNotification('No paragraph found');
+            }
+          } catch (error) {
+            console.error('[Easy Nav] Error selecting paragraph:', error);
+            this.showNotification('Failed to select paragraph');
+          }
+        },
+        keywords: ['select', 'paragraph', 'all'],
+      },
+      {
+        id: 'select-header',
+        name: 'Select Header',
+        description: 'Select the entire current header text',
+        action: () => {
+          try {
+            const header = this.findCurrentHeader(this.previousActiveElement);
+            if (header) {
+              if (this.selectElementText(header)) {
+                const text = header.textContent || '';
+                this.showNotification(`Selected header: "${text.substring(0, 50)}${text.length > 50 ? '...' : ''}"`);
+              } else {
+                this.showNotification('Failed to select header');
+              }
+            } else {
+              this.showNotification('No header found');
+            }
+          } catch (error) {
+            console.error('[Easy Nav] Error selecting header:', error);
+            this.showNotification('Failed to select header');
+          }
+        },
+        keywords: ['select', 'header', 'heading'],
       },
     ];
   }
@@ -243,9 +404,10 @@ export class CommandPalette {
           console.error('[Easy Nav] Error executing command:', error);
           this.showNotification('Command failed - check console');
         }
-        // Don't deactivate immediately for selection commands - let user see the selection
+        // Don't deactivate immediately for navigation/selection commands - let user see the result
         // But still restore focus after a short delay
-        if (cmd.id.startsWith('select-') || cmd.id === 'copy-selection') {
+        if (cmd.id.startsWith('select-') || cmd.id.startsWith('move-') || 
+            cmd.id.startsWith('next-') || cmd.id.startsWith('prev-')) {
           setTimeout(() => {
             this.deactivate();
           }, 100);
@@ -304,8 +466,9 @@ export class CommandPalette {
             console.error('[Easy Nav] Error executing command:', error);
             this.showNotification('Command failed - check console');
           }
-          // Don't deactivate immediately for selection commands
-          if (selectedCommand.id.startsWith('select-') || selectedCommand.id === 'copy-selection') {
+          // Don't deactivate immediately for navigation/selection commands
+          if (selectedCommand.id.startsWith('select-') || selectedCommand.id.startsWith('move-') || 
+              selectedCommand.id.startsWith('next-') || selectedCommand.id.startsWith('prev-')) {
             setTimeout(() => {
               this.deactivate();
             }, 100);
@@ -396,244 +559,347 @@ export class CommandPalette {
     this.previousSelection = null;
   }
 
-  private selectWord() {
-    try {
+  // Helper methods for navigation and cursor positioning
+
+  private findCurrentParagraph(element: HTMLElement | null): HTMLElement | null {
+    if (!element) {
+      // Try to find from selection
       const selection = window.getSelection();
-      if (!selection) {
-        this.showNotification('Selection API not available');
-        return;
+      if (selection && selection.rangeCount > 0) {
+        element = selection.getRangeAt(0).startContainer as HTMLElement;
+        if (element.nodeType === Node.TEXT_NODE) {
+          element = element.parentElement;
+        }
+      }
+    }
+
+    // If element is input/textarea, paragraphs don't apply
+    if (element && (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
+      return null;
+    }
+
+    let current: HTMLElement | null = element as HTMLElement;
+    while (current) {
+      const tagName = current.tagName.toLowerCase();
+      // Check if it's a paragraph or block-level element
+      if (tagName === 'p' || 
+          tagName === 'div' || 
+          tagName === 'article' || 
+          tagName === 'section' ||
+          tagName === 'main') {
+        // Check if it has substantial text content (likely a paragraph)
+        const text = current.textContent || '';
+        if (text.trim().length > 0 && !current.querySelector('p')) {
+          return current;
+        }
+      }
+      
+      // If we find a <p> tag, return it
+      if (tagName === 'p') {
+        return current;
+      }
+      
+      current = current.parentElement;
+      
+      // Stop at body to avoid going too far up
+      if (current === document.body) {
+        break;
+      }
+    }
+    
+    return null;
+  }
+
+  private findCurrentHeader(element: HTMLElement | null): HTMLElement | null {
+    if (!element) {
+      const selection = window.getSelection();
+      if (selection && selection.rangeCount > 0) {
+        element = selection.getRangeAt(0).startContainer as HTMLElement;
+        if (element.nodeType === Node.TEXT_NODE) {
+          element = element.parentElement;
+        }
+      }
+    }
+
+    let current: HTMLElement | null = element as HTMLElement;
+    while (current) {
+      const tagName = current.tagName.toLowerCase();
+      if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].includes(tagName)) {
+        return current;
+      }
+      current = current.parentElement;
+      if (current === document.body) {
+        break;
+      }
+    }
+    
+    return null;
+  }
+
+  private findParagraphs(): HTMLElement[] {
+    const paragraphs: HTMLElement[] = [];
+    
+    // Find all <p> tags
+    const pTags = document.querySelectorAll('p');
+    pTags.forEach((p) => paragraphs.push(p as HTMLElement));
+    
+    // Also find block-level divs with text content
+    const blockDivs = document.querySelectorAll('div[class*="paragraph"], div[class*="content"], article, section');
+    blockDivs.forEach((div) => {
+      const text = div.textContent || '';
+      if (text.trim().length > 20 && !div.querySelector('p')) {
+        paragraphs.push(div as HTMLElement);
+      }
+    });
+    
+    return paragraphs;
+  }
+
+  private findHeaders(): HTMLElement[] {
+    const headers: HTMLElement[] = [];
+    const headerTags = document.querySelectorAll('h1, h2, h3, h4, h5, h6');
+    headerTags.forEach((header) => headers.push(header as HTMLElement));
+    return headers;
+  }
+
+  private moveCursorToElement(element: HTMLElement, position: 'start' | 'end'): boolean {
+    try {
+      // Handle input/textarea elements
+      if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
+        const input = element as HTMLInputElement | HTMLTextAreaElement;
+        const length = input.value?.length || 0;
+        const cursorPos = position === 'start' ? 0 : length;
+        input.focus();
+        input.setSelectionRange(cursorPos, cursorPos);
+        return true;
       }
 
-      // If there's already a selection, use it as starting point
-      if (selection.rangeCount > 0) {
-        const range = selection.getRangeAt(0);
-        this.selectWordInRange(range);
-      } else {
-        // Try to find cursor position from stored previous element or current active element
-        const activeElement = this.previousActiveElement || document.activeElement;
-        if (activeElement && (activeElement instanceof HTMLInputElement || activeElement instanceof HTMLTextAreaElement)) {
-          const input = activeElement as HTMLInputElement | HTMLTextAreaElement;
-          // Use stored selection if available, otherwise use current selection
-          const cursorPos = this.previousSelection ? this.previousSelection.start : (input.selectionStart || 0);
-          const text = input.value || input.textContent || '';
-          
-          // Find word boundaries
-          const beforeText = text.substring(0, cursorPos);
-          const afterText = text.substring(cursorPos);
-          const beforeMatch = beforeText.match(/([\w]+)$/);
-          const afterMatch = afterText.match(/^([\w]+)/);
-          
-          const wordStart = cursorPos - (beforeMatch ? beforeMatch[1].length : 0);
-          const wordEnd = cursorPos + (afterMatch ? afterMatch[1].length : 0);
-          
-          input.setSelectionRange(wordStart, wordEnd);
-          const selected = input.value.substring(wordStart, wordEnd);
-          if (selected.trim()) {
-            this.showNotification(`Selected: "${selected}"`);
-          }
-          return;
-        }
-        
-        // Create a range at a default position (start of body)
-        const range = document.createRange();
+      // Handle page content elements
+      const selection = window.getSelection();
+      if (!selection) {
+        return false;
+      }
+
+      const range = document.createRange();
+      
+      if (position === 'start') {
+        // Find first text node
         const walker = document.createTreeWalker(
-          document.body,
+          element,
           NodeFilter.SHOW_TEXT,
           null
         );
         const firstTextNode = walker.nextNode();
         if (firstTextNode) {
           range.setStart(firstTextNode, 0);
-          range.setEnd(firstTextNode, Math.min(firstTextNode.textContent?.length || 0, 50));
-          this.selectWordInRange(range);
+          range.setEnd(firstTextNode, 0);
         } else {
-          this.showNotification('No text found on page');
+          range.setStart(element, 0);
+          range.setEnd(element, 0);
         }
-      }
-    } catch (error) {
-      console.error('[Easy Nav] Error selecting word:', error);
-      this.showNotification('Failed to select word');
-    }
-  }
-
-  private selectWordInRange(range: Range) {
-    const selection = window.getSelection();
-    if (!selection) return;
-
-    const text = range.toString();
-    
-    // Get the text content and offset from the start container
-    const startText = range.startContainer.textContent || '';
-    const offset = range.startOffset;
-    const textBefore = startText.substring(0, offset);
-    const textAfter = startText.substring(offset);
-    
-    // Find word boundaries using word characters (\w = letters, digits, underscore)
-    const beforeMatch = textBefore.match(/([\w]+)$/);
-    const afterMatch = textAfter.match(/^([\w]+)/);
-    
-    const wordStart = offset - (beforeMatch ? beforeMatch[1].length : 0);
-    const wordEnd = offset + (afterMatch ? afterMatch[1].length : 0);
-    
-    const newRange = document.createRange();
-    newRange.setStart(range.startContainer, Math.max(0, wordStart));
-    newRange.setEnd(range.startContainer, Math.min(wordEnd, startText.length));
-    
-    selection.removeAllRanges();
-    selection.addRange(newRange);
-    
-    const selectedWord = newRange.toString();
-    if (selectedWord.trim()) {
-      this.showNotification(`Selected: "${selectedWord}"`);
-    }
-  }
-
-  private selectLine() {
-    try {
-      const selection = window.getSelection();
-      if (!selection) {
-        this.showNotification('Selection API not available');
-        return;
-      }
-
-      // Check if we're in an input field (use stored previous element)
-      const activeElement = this.previousActiveElement || document.activeElement;
-      if (activeElement && (activeElement instanceof HTMLInputElement || activeElement instanceof HTMLTextAreaElement)) {
-        const input = activeElement as HTMLInputElement | HTMLTextAreaElement;
-        const text = input.value || input.textContent || '';
-        const cursorPos = this.previousSelection ? this.previousSelection.start : (input.selectionStart || 0);
-        
-        // Find line boundaries
-        const lineStart = text.lastIndexOf('\n', cursorPos - 1) + 1;
-        const lineEnd = text.indexOf('\n', cursorPos);
-        const endPos = lineEnd === -1 ? text.length : lineEnd;
-        
-        input.setSelectionRange(lineStart, endPos);
-        const selected = text.substring(lineStart, endPos);
-        this.showNotification(`Selected line: "${selected.substring(0, 50)}${selected.length > 50 ? '...' : ''}"`);
-        return;
-      }
-
-      let startNode: Node | null = null;
-      let startOffset = 0;
-
-      if (selection.rangeCount > 0) {
-        const range = selection.getRangeAt(0);
-        startNode = range.startContainer;
-        startOffset = range.startOffset;
       } else {
-        // Find first text node
+        // Find last text node
+        let lastTextNode: Node | null = null;
         const walker = document.createTreeWalker(
-          document.body,
+          element,
           NodeFilter.SHOW_TEXT,
           null
         );
-        startNode = walker.nextNode();
-        startOffset = 0;
-      }
-
-      if (!startNode) {
-        this.showNotification('No text found on page');
-        return;
-      }
-
-      // Handle text nodes
-      if (startNode.nodeType === Node.TEXT_NODE) {
-        const textContent = startNode.textContent || '';
-        const textBefore = textContent.substring(0, startOffset);
-        const textAfter = textContent.substring(startOffset);
-
-        const lineStart = textBefore.lastIndexOf('\n') + 1;
-        const lineEnd = textAfter.indexOf('\n');
-        const endOffset = lineEnd === -1 
-          ? textContent.length 
-          : startOffset + lineEnd;
-
-        const newRange = document.createRange();
-        newRange.setStart(startNode, lineStart);
-        newRange.setEnd(startNode, endOffset);
-
-        selection.removeAllRanges();
-        selection.addRange(newRange);
-
-        const selectedText = newRange.toString();
-        const preview = selectedText.substring(0, 50);
-        this.showNotification(`Selected line: "${preview}${selectedText.length > 50 ? '...' : ''}"`);
-      } else {
-        // For non-text nodes, try to select the parent element's text
-        const range = document.createRange();
-        if (startNode.parentElement) {
-          range.selectNodeContents(startNode.parentElement);
-          selection.removeAllRanges();
-          selection.addRange(range);
-          this.showNotification('Selected element text');
+        let node;
+        while ((node = walker.nextNode())) {
+          lastTextNode = node;
+        }
+        
+        if (lastTextNode) {
+          const length = lastTextNode.textContent?.length || 0;
+          range.setStart(lastTextNode, length);
+          range.setEnd(lastTextNode, length);
+        } else {
+          const childCount = element.childNodes.length;
+          range.setStart(element, childCount);
+          range.setEnd(element, childCount);
         }
       }
+
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return true;
     } catch (error) {
-      console.error('[Easy Nav] Error selecting line:', error);
-      this.showNotification('Failed to select line');
+      console.error('[Easy Nav] Error moving cursor:', error);
+      return false;
     }
   }
 
-  private selectAllText() {
+  private findNearestParagraph(direction: 'next' | 'prev'): HTMLElement | null {
     try {
-      // Check if we're in an input field (use stored previous element)
-      const activeElement = this.previousActiveElement || document.activeElement;
-      if (activeElement && (activeElement instanceof HTMLInputElement || activeElement instanceof HTMLTextAreaElement)) {
-        const input = activeElement as HTMLInputElement | HTMLTextAreaElement;
-        input.select();
-        const selected = input.value || input.textContent || '';
-        this.showNotification(`Selected ${selected.length} characters in input`);
-        return;
+      const allParagraphs = this.findParagraphs();
+      if (allParagraphs.length === 0) {
+        return null;
       }
 
+      // Get current position reference
+      let referenceElement: HTMLElement | null = null;
+      let referencePosition = 0;
+
+      if (this.previousActiveElement) {
+        referenceElement = this.previousActiveElement;
+        
+        // Get position of reference element
+        if (referenceElement instanceof HTMLInputElement || referenceElement instanceof HTMLTextAreaElement) {
+          referencePosition = this.previousSelection?.start || 0;
+        } else {
+          // Get element's position in document
+          const rect = referenceElement.getBoundingClientRect();
+          referencePosition = rect.top + window.scrollY;
+        }
+      } else {
+        // Use current selection or scroll position
+        const selection = window.getSelection();
+        if (selection && selection.rangeCount > 0) {
+          const range = selection.getRangeAt(0);
+          const rect = range.getBoundingClientRect();
+          referencePosition = rect.top + window.scrollY;
+        } else {
+          referencePosition = window.scrollY + window.innerHeight / 2;
+        }
+      }
+
+      // Find paragraph containing reference
+      const currentParagraph = this.findCurrentParagraph(referenceElement);
+      let currentIndex = -1;
+      if (currentParagraph) {
+        currentIndex = allParagraphs.indexOf(currentParagraph);
+      }
+
+      if (direction === 'next') {
+        // Find next paragraph after current
+        if (currentIndex >= 0 && currentIndex < allParagraphs.length - 1) {
+          return allParagraphs[currentIndex + 1];
+        }
+        
+        // Fallback: find first paragraph below reference position
+        for (const para of allParagraphs) {
+          const rect = para.getBoundingClientRect();
+          if (rect.top + window.scrollY > referencePosition) {
+            return para;
+          }
+        }
+      } else {
+        // Find previous paragraph before current
+        if (currentIndex > 0) {
+          return allParagraphs[currentIndex - 1];
+        }
+        
+        // Fallback: find last paragraph above reference position
+        for (let i = allParagraphs.length - 1; i >= 0; i--) {
+          const para = allParagraphs[i];
+          const rect = para.getBoundingClientRect();
+          if (rect.top + window.scrollY < referencePosition) {
+            return para;
+          }
+        }
+      }
+
+      return null;
+    } catch (error) {
+      console.error('[Easy Nav] Error finding nearest paragraph:', error);
+      return null;
+    }
+  }
+
+  private findNearestHeader(direction: 'next' | 'prev'): HTMLElement | null {
+    try {
+      const allHeaders = this.findHeaders();
+      if (allHeaders.length === 0) {
+        return null;
+      }
+
+      // Get current position reference
+      let referenceElement: HTMLElement | null = null;
+      let referencePosition = 0;
+
+      if (this.previousActiveElement) {
+        referenceElement = this.previousActiveElement;
+        const rect = referenceElement.getBoundingClientRect();
+        referencePosition = rect.top + window.scrollY;
+      } else {
+        const selection = window.getSelection();
+        if (selection && selection.rangeCount > 0) {
+          const range = selection.getRangeAt(0);
+          const rect = range.getBoundingClientRect();
+          referencePosition = rect.top + window.scrollY;
+        } else {
+          referencePosition = window.scrollY + window.innerHeight / 2;
+        }
+      }
+
+      // Find header at or containing reference
+      const currentHeader = this.findCurrentHeader(referenceElement);
+      let currentIndex = -1;
+      if (currentHeader) {
+        currentIndex = allHeaders.indexOf(currentHeader);
+      }
+
+      if (direction === 'next') {
+        // Find next header after current
+        if (currentIndex >= 0 && currentIndex < allHeaders.length - 1) {
+          return allHeaders[currentIndex + 1];
+        }
+        
+        // Fallback: find first header below reference position
+        for (const header of allHeaders) {
+          const rect = header.getBoundingClientRect();
+          if (rect.top + window.scrollY > referencePosition) {
+            return header;
+          }
+        }
+      } else {
+        // Find previous header before current
+        if (currentIndex > 0) {
+          return allHeaders[currentIndex - 1];
+        }
+        
+        // Fallback: find last header above reference position
+        for (let i = allHeaders.length - 1; i >= 0; i--) {
+          const header = allHeaders[i];
+          const rect = header.getBoundingClientRect();
+          if (rect.top + window.scrollY < referencePosition) {
+            return header;
+          }
+        }
+      }
+
+      return null;
+    } catch (error) {
+      console.error('[Easy Nav] Error finding nearest header:', error);
+      return null;
+    }
+  }
+
+  private selectElementText(element: HTMLElement): boolean {
+    try {
+      // Handle input/textarea
+      if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
+        element.focus();
+        element.select();
+        return true;
+      }
+
+      // Handle page content
       const selection = window.getSelection();
       if (!selection) {
-        this.showNotification('Selection API not available');
-        return;
+        return false;
       }
 
       const range = document.createRange();
-      range.selectNodeContents(document.body);
+      range.selectNodeContents(element);
       
       selection.removeAllRanges();
       selection.addRange(range);
-
-      const selectedText = selection.toString();
-      this.showNotification(`Selected ${selectedText.length} characters`);
+      return true;
     } catch (error) {
-      console.error('[Easy Nav] Error selecting all text:', error);
-      this.showNotification('Failed to select all text');
-    }
-  }
-
-  private async copySelection() {
-    const selection = window.getSelection();
-    if (!selection || selection.toString().length === 0) {
-      this.showNotification('No text selected');
-      return;
-    }
-
-    const text = selection.toString();
-    try {
-      await navigator.clipboard.writeText(text);
-      this.showNotification(`Copied ${text.length} characters to clipboard`);
-    } catch (error) {
-      console.error('Failed to copy text:', error);
-      // Fallback for older browsers
-      const textarea = document.createElement('textarea');
-      textarea.value = text;
-      textarea.style.position = 'fixed';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      textarea.select();
-      try {
-        document.execCommand('copy');
-        this.showNotification(`Copied ${text.length} characters to clipboard`);
-      } catch (err) {
-        this.showNotification('Failed to copy - please use Ctrl+C');
-      }
-      document.body.removeChild(textarea);
+      console.error('[Easy Nav] Error selecting element text:', error);
+      return false;
     }
   }
 
