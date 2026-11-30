@@ -46,8 +46,32 @@ async function initializeFeatures() {
   scrollPickerInstance = new ScrollPicker();
 }
 
+// Features close themselves (a hint is picked, Enter runs a palette command), so forget a
+// feature once it has closed; otherwise its key stays claimed and f/p/s stop responding.
+// If the feature left the cursor in a text field, leave navigation mode so the user's
+// typing goes into that field.
+function syncWithFeatures() {
+  const open =
+    (currentFeature === 'linkHints' && linkHintsInstance?.isActive) ||
+    (currentFeature === 'commandPalette' && commandPaletteInstance?.isActive) ||
+    (currentFeature === 'scrollPicker' && scrollPickerInstance?.isActive);
+  if (!open) {
+    currentFeature = null;
+  }
+
+  const hintFocusedField = linkHintsInstance?.consumeFocusedTextField() ?? false;
+  const paletteFocusedField = commandPaletteInstance?.consumeFocusedTextField() ?? false;
+  if (hintFocusedField || paletteFocusedField) {
+    isActivated = false;
+    currentFeature = null;
+  }
+}
+
 // Handle keyboard events
 function handleKeyDown(event: KeyboardEvent) {
+  syncWithFeatures();
+
+
   // Check for activation key (Alt+K)
   // Try multiple detection methods for compatibility
   const key = event.key?.toLowerCase();
@@ -114,13 +138,6 @@ function handleKeyDown(event: KeyboardEvent) {
   // If a feature is active, give it priority to handle all keys
   if (currentFeature === 'linkHints' && linkHintsInstance) {
     const handled = linkHintsInstance.handleKey(event);
-    if (!linkHintsInstance.isActive) {
-      currentFeature = null;
-      // A hint that focused a text field ends navigation mode, so typing goes into the field.
-      if (linkHintsInstance.consumeFocusedTextField()) {
-        isActivated = false;
-      }
-    }
     if (handled) {
       // Prevent event from propagating to page
       event.preventDefault();

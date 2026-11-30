@@ -1,4 +1,8 @@
 import { getSettings } from '@/shared/storage';
+import { focusForTyping, isTextEditable } from './editable';
+
+// Commands that move the cursor or selection stay open briefly so the user sees the result.
+const DELAYED_CLOSE_PREFIXES = ['select-', 'move-', 'next-', 'prev-'];
 
 interface Command {
   id: string;
@@ -19,10 +23,25 @@ export class CommandPalette {
   private settings = { activationKey: 'p' };
   private previousActiveElement: HTMLElement | null = null;
   private previousSelection: { start: number; end: number } | null = null;
+  private focusedTextField = false;
 
   constructor() {
     this.registerDefaultCommands();
     this.loadSettings();
+  }
+
+  get isActive(): boolean {
+    return this.active;
+  }
+
+  /**
+   * True once after a command left the cursor in a page text field. The caller then
+   * leaves navigation mode so the user's keys go into the field.
+   */
+  consumeFocusedTextField(): boolean {
+    const focused = this.focusedTextField;
+    this.focusedTextField = false;
+    return focused;
   }
 
   private async loadSettings() {
@@ -72,10 +91,14 @@ export class CommandPalette {
         name: 'Focus Search Box',
         description: 'Focus the first search input on the page',
         action: () => {
-          const searchInput = document.querySelector('input[type="search"], input[name*="search"], input[id*="search"]') as HTMLInputElement;
-          if (searchInput) {
-            searchInput.focus();
+          // The first match can be hidden (e.g. a collapsed mobile search), so try each.
+          const searchInputs = document.querySelectorAll<HTMLInputElement>(
+            'input[type="search"], input[name*="search"], input[id*="search"]'
+          );
+          for (const searchInput of searchInputs) {
+            if (isTextEditable(searchInput) && focusForTyping(searchInput)) return;
           }
+          this.showNotification('No search box found');
         },
         keywords: ['search', 'focus', 'input'],
       },
@@ -397,24 +420,7 @@ export class CommandPalette {
         this.renderResults();
       });
 
-      item.addEventListener('click', () => {
-        try {
-          cmd.action();
-        } catch (error) {
-          console.error('[Easy Nav] Error executing command:', error);
-          this.showNotification('Command failed - check console');
-        }
-        // Don't deactivate immediately for navigation/selection commands - let user see the result
-        // But still restore focus after a short delay
-        if (cmd.id.startsWith('select-') || cmd.id.startsWith('move-') || 
-            cmd.id.startsWith('next-') || cmd.id.startsWith('prev-')) {
-          setTimeout(() => {
-            this.deactivate();
-          }, 100);
-        } else {
-          this.deactivate();
-        }
-      });
+      item.addEventListener('click', () => this.runCommand(cmd));
 
       const name = document.createElement('div');
       name.style.fontWeight = 'bold';
@@ -442,6 +448,31 @@ export class CommandPalette {
     }
   }
 
+  private runCommand(cmd: Command) {
+    try {
+      cmd.action();
+    } catch (error) {
+      console.error('[Easy Nav] Error executing command:', error);
+      this.showNotification('Command failed - check console');
+    }
+
+    // A command that left the cursor in a page text field (Focus Search Box, or a cursor
+    // command inside an input) keeps it there: closing must not restore the old focus and
+    // selection, which would undo the command.
+    const focused = document.activeElement;
+    if (isTextEditable(focused) && !this.overlay?.contains(focused)) {
+      this.previousActiveElement = null;
+      this.previousSelection = null;
+      this.focusedTextField = true;
+    }
+
+    if (DELAYED_CLOSE_PREFIXES.some((prefix) => cmd.id.startsWith(prefix))) {
+      setTimeout(() => this.deactivate(), 100);
+    } else {
+      this.deactivate();
+    }
+  }
+
   private handleInputKey(event: KeyboardEvent) {
     switch (event.key) {
       case 'ArrowDown':
@@ -460,21 +491,7 @@ export class CommandPalette {
         event.preventDefault();
         const selectedCommand = this.filteredCommands[this.selectedIndex];
         if (selectedCommand) {
-          try {
-            selectedCommand.action();
-          } catch (error) {
-            console.error('[Easy Nav] Error executing command:', error);
-            this.showNotification('Command failed - check console');
-          }
-          // Don't deactivate immediately for navigation/selection commands
-          if (selectedCommand.id.startsWith('select-') || selectedCommand.id.startsWith('move-') || 
-              selectedCommand.id.startsWith('next-') || selectedCommand.id.startsWith('prev-')) {
-            setTimeout(() => {
-              this.deactivate();
-            }, 100);
-          } else {
-            this.deactivate();
-          }
+          this.runCommand(selectedCommand);
         }
         break;
 
