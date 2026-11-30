@@ -83,13 +83,17 @@ export class LinkHints {
           const el = node as HTMLElement;
           const style = window.getComputedStyle(el);
 
-          if (
-            style.display === 'none' ||
-            style.visibility === 'hidden' ||
-            style.pointerEvents === 'none' ||
-            el.offsetParent === null
-          ) {
+          // display:none hides the whole subtree. offsetParent is not a visibility test:
+          // it is null for position:fixed elements, and full-page app shells
+          // (`fixed inset-0`) are fixed, so checking it hid every element on such pages.
+          if (style.display === 'none') {
             return NodeFilter.FILTER_REJECT;
+          }
+
+          // Descendants can turn visibility and pointer-events back on, so skip only this
+          // element and keep walking its children.
+          if (style.visibility !== 'visible' || style.pointerEvents === 'none') {
+            return NodeFilter.FILTER_SKIP;
           }
 
           if (this.isNativelyInteractive(el)) {
@@ -263,7 +267,12 @@ export class LinkHints {
 
   private showHints() {
     const elements = this.getClickableElements();
-    if (elements.length === 0) return;
+    if (elements.length === 0) {
+      // Nothing to label: close hint mode rather than swallow every key waiting for a hint.
+      this.deactivate();
+      this.showNotice('No clickable elements found');
+      return;
+    }
 
     const clickableElements = this.generateHints(elements);
     this.hints.clear();
@@ -277,6 +286,15 @@ export class LinkHints {
       this.hints.set(item.hint, item);
       this.createHintOverlay(item.hint, item.rect);
     });
+  }
+
+  private showNotice(message: string) {
+    const notice = document.createElement('div');
+    notice.className = 'easy-nav-notice';
+    notice.textContent = message;
+    notice.style.cssText = 'position:fixed;top:10px;right:10px;background:#333;color:white;padding:10px 20px;border-radius:5px;z-index:999999;font-family:sans-serif;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,0.3);pointer-events:none;';
+    document.body.appendChild(notice);
+    setTimeout(() => notice.remove(), 2000);
   }
 
   private hideHints(clearInput = false) {
