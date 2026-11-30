@@ -1,11 +1,12 @@
 import { getSettings } from '@/shared/storage';
+import type { ShortcutsSettings } from '@/shared/types';
 
 interface ShortcutAction {
   execute: () => void;
 }
 
 export class Shortcuts {
-  private settings = { mappings: {} };
+  private settings: Pick<ShortcutsSettings, 'mappings'> = { mappings: {} };
   private keyBuffer: string[] = [];
   private keyBufferTimeout: number | null = null;
   private readonly BUFFER_TIMEOUT = 1000; // 1 second

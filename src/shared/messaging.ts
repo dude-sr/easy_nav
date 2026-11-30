@@ -16,7 +16,7 @@ export async function sendMessage<T = unknown>(message: Message): Promise<T> {
   const runtime = getRuntime();
   return new Promise((resolve, reject) => {
     try {
-      runtime.sendMessage(message, (response) => {
+      runtime.sendMessage(message, (response: unknown) => {
         if (runtime.lastError) {
           reject(new Error(runtime.lastError.message));
         } else {
@@ -68,7 +68,7 @@ export function sendMessageToTab(
   const runtime = getRuntime();
   return new Promise((resolve, reject) => {
     try {
-      runtime.sendMessage(tabId, message, (response) => {
+      runtime.sendMessage(tabId, message, (response: unknown) => {
         if (runtime.lastError) {
           reject(new Error(runtime.lastError.message));
         } else {
