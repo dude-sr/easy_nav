@@ -8,7 +8,8 @@ A cross-browser (Chrome/Firefox) keyboard navigation extension that helps users 
 Press `Alt+K` to toggle navigation mode on/off. A brief on-screen indicator confirms activation. While active, the keys below trigger the extension's features instead of the page's default behavior; `Escape` exits navigation mode (and cancels any active feature) at any time.
 
 ### Link Hints (`f`)
-Overlays a keyboard-reachable hint (e.g. `a`, `b`, `aa`) on every clickable element in the viewport — links, buttons, inputs, and elements with interactive ARIA roles or `tabindex`. Type the hint's letters to click that element.
+Overlays a keyboard-reachable hint (e.g. `a`, `b`, `aa`) on every clickable element in the viewport — links, buttons, inputs, rich text editors (`contenteditable`), and elements with interactive ARIA roles or `tabindex`. Type the hint's letters to click that element.
+- Picking a text field (text-like input, textarea, or rich text editor) puts the cursor at the end of its content and leaves navigation mode, so you can start typing right away. A focusable wrapper around a single text field (e.g. a `tabindex` div around a search box) focuses that field.
 - Candidate detection walks the DOM once, skipping hidden/zero-size elements
 - Deduplicates nested interactive elements (keeps the outermost), same-href links (keeps the largest), and overlapping hints within 8px of each other (keeps the larger element)
 - Hint character set and activation key are configurable

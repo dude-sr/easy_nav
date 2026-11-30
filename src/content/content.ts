@@ -114,6 +114,13 @@ function handleKeyDown(event: KeyboardEvent) {
   // If a feature is active, give it priority to handle all keys
   if (currentFeature === 'linkHints' && linkHintsInstance) {
     const handled = linkHintsInstance.handleKey(event);
+    if (!linkHintsInstance.isActive) {
+      currentFeature = null;
+      // A hint that focused a text field ends navigation mode, so typing goes into the field.
+      if (linkHintsInstance.consumeFocusedTextField()) {
+        isActivated = false;
+      }
+    }
     if (handled) {
       // Prevent event from propagating to page
       event.preventDefault();

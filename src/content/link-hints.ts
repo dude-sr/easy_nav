@@ -1,5 +1,6 @@
 import type { ClickableElement } from '@/shared/types';
 import { getSettings } from '@/shared/storage';
+import { findTextField, focusForTyping } from './editable';
 
 const INTERACTIVE_TAGS = new Set(['a', 'button', 'input', 'select', 'textarea']);
 const INTERACTIVE_ROLES = new Set(['button', 'link', 'tab', 'menuitem', 'option', 'checkbox', 'radio']);
@@ -11,6 +12,21 @@ export class LinkHints {
   private hintOverlay: HTMLElement | null = null;
   private currentInput = '';
   private settings = { activationKey: 'f', hintChars: '' };
+  private focusedTextField = false;
+
+  get isActive(): boolean {
+    return this.active;
+  }
+
+  /**
+   * True once after a hint put the cursor in a text field. The caller then leaves
+   * navigation mode so the user's keys go into the field.
+   */
+  consumeFocusedTextField(): boolean {
+    const focused = this.focusedTextField;
+    this.focusedTextField = false;
+    return focused;
+  }
 
   constructor() {
     this.loadSettings();
@@ -37,6 +53,10 @@ export class LinkHints {
 
     const role = element.getAttribute('role');
     if (role && INTERACTIVE_ROLES.has(role)) return true;
+
+    // Rich text editors (chat boxes, comment fields): only the editing host carries
+    // the attribute, so its editable descendants don't get hints of their own.
+    if (element.isContentEditable && element.hasAttribute('contenteditable')) return true;
 
     const tabIndex = element.getAttribute('tabindex');
     if (tabIndex !== null && parseInt(tabIndex) >= 0) return true;
@@ -275,12 +295,20 @@ export class LinkHints {
     const item = this.hints.get(hint);
     if (!item) return;
     const el = item.element;
+    this.deactivate();
+
+    // click() doesn't put the cursor in a text field, so focus it directly.
+    const textField = findTextField(el);
+    if (textField && focusForTyping(textField)) {
+      this.focusedTextField = true;
+      return;
+    }
+
     if (el.click) {
       el.click();
     } else {
       el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
     }
-    this.deactivate();
   }
 
   handleKey(event: KeyboardEvent): boolean {
