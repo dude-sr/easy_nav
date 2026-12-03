@@ -1,9 +1,19 @@
 import type { ClickableElement } from '@/shared/types';
 import { getSettings } from '@/shared/storage';
+import { clickLikeMouse } from './click';
 import { findTextField, focusForTyping } from './editable';
+import { isReachable, prepareMenuWatch } from './opened-menu';
 
-const INTERACTIVE_TAGS = new Set(['a', 'button', 'input', 'select', 'textarea']);
-const INTERACTIVE_ROLES = new Set(['button', 'link', 'tab', 'menuitem', 'option', 'checkbox', 'radio']);
+const INTERACTIVE_TAGS = new Set(['a', 'button', 'input', 'select', 'textarea', 'summary']);
+const INTERACTIVE_ROLES = new Set([
+  'button', 'link', 'tab', 'menuitem', 'menuitemcheckbox', 'menuitemradio', 'treeitem',
+  'option', 'checkbox', 'radio',
+]);
+// Roles that hold items. Focusable ones must not swallow the items inside them.
+const CONTAINER_ROLES = new Set([
+  'menu', 'menubar', 'listbox', 'tree', 'grid', 'tablist', 'tabpanel', 'dialog',
+  'alertdialog', 'navigation', 'toolbar', 'radiogroup', 'group', 'region',
+]);
 const SVG_TAGS = new Set(['svg', 'path', 'circle', 'rect', 'g', 'polygon', 'polyline', 'line', 'ellipse']);
 
 export class LinkHints {
@@ -13,9 +23,13 @@ export class LinkHints {
   private currentInput = '';
   private settings = { activationKey: 'f', hintChars: '' };
   private focusedTextField = false;
+  // Set while only what a click opened (a menu, dropdown or sidebar) is being hinted.
+  private scope: Set<HTMLElement> | null = null;
+  // Set while waiting to see whether a click opens one.
+  private cancelMenuWatch: (() => void) | null = null;
 
   get isActive(): boolean {
-    return this.active;
+    return this.active || this.cancelMenuWatch !== null;
   }
 
   /**
@@ -30,6 +44,14 @@ export class LinkHints {
 
   constructor() {
     this.loadSettings();
+    // A real mouse press means the user took over; leftover labels would eat their typing.
+    window.addEventListener(
+      'mousedown',
+      (event) => {
+        if (event.isTrusted && this.isActive) this.deactivate();
+      },
+      true
+    );
   }
 
   private async loadSettings() {
@@ -69,6 +91,28 @@ export class LinkHints {
     }
 
     return false;
+  }
+
+  // Every element that might be interactive, without computing any styles. Used to watch
+  // for opened menus, where walking the whole page with styles is too slow on long pages.
+  private listPossibleTargets(): HTMLElement[] {
+    return Array.from(document.body.querySelectorAll<HTMLElement>('*')).filter(
+      (el) =>
+        INTERACTIVE_TAGS.has(el.tagName.toLowerCase()) ||
+        el.hasAttribute('role') ||
+        el.hasAttribute('tabindex') ||
+        el.hasAttribute('contenteditable') ||
+        el.onclick != null
+    );
+  }
+
+  private isClickable(element: HTMLElement): boolean {
+    const style = window.getComputedStyle(element);
+    return (
+      style.visibility === 'visible' &&
+      style.pointerEvents !== 'none' &&
+      this.isNativelyInteractive(element)
+    );
   }
 
   // Step 2: Collect all candidates via TreeWalker, skipping hidden subtrees.
@@ -113,6 +157,18 @@ export class LinkHints {
     return candidates;
   }
 
+  // A focusable menu, list or scroll area holds things to click; it isn't one itself.
+  private isContainer(el: HTMLElement, candidates: HTMLElement[]): boolean {
+    const role = el.getAttribute('role');
+    if (INTERACTIVE_TAGS.has(el.tagName.toLowerCase())) return false;
+    if ((role && INTERACTIVE_ROLES.has(role)) || el.isContentEditable) return false;
+
+    const inside = candidates.filter((other) => other !== el && el.contains(other)).length;
+    if (role && CONTAINER_ROLES.has(role)) return inside > 0;
+    // Without a role: several things inside and no pointer cursor means a wrapper, not a card.
+    return inside > 1 && window.getComputedStyle(el).cursor !== 'pointer';
+  }
+
   // Step 3: Remove descendants when an ancestor is already in the set.
   private deduplicateByAncestry(candidates: HTMLElement[]): HTMLElement[] {
     const set = new Set(candidates);
@@ -139,8 +195,10 @@ export class LinkHints {
         continue;
       }
 
+      // `#` and `javascript:` links are separate actions that only share a placeholder.
+      const raw = el.getAttribute('href');
       const href = (el as HTMLAnchorElement).href;
-      if (!href) {
+      if (!href || raw === '#' || raw?.startsWith('javascript:')) {
         others.push(el);
         continue;
       }
@@ -215,6 +273,12 @@ export class LinkHints {
 
   private getClickableElements(): HTMLElement[] {
     let candidates = this.collectCandidates();
+    const scope = this.scope;
+    if (scope) {
+      candidates = candidates.filter((el) => scope.has(el) && isReachable(el));
+    }
+    const all = candidates;
+    candidates = candidates.filter((el) => !this.isContainer(el, all));
     candidates = this.deduplicateByAncestry(candidates);
     candidates = this.deduplicateByHref(candidates);
     candidates = this.filterInViewport(candidates);
@@ -261,16 +325,31 @@ export class LinkHints {
     overlay.style.border = '1px solid #000';
     overlay.style.borderRadius = '3px';
     overlay.style.fontFamily = 'monospace';
-    document.body.appendChild(overlay);
+    (this.hintOverlay ?? document.body).appendChild(overlay);
     return overlay;
+  }
+
+  // The labels' container is a popover so that they draw above everything, including
+  // modal dialogs and other popovers, which no z-index can get over.
+  private createHintContainer() {
+    const container = document.createElement('div');
+    container.className = 'easy-nav-hints-container';
+    container.setAttribute('popover', 'manual');
+    container.style.cssText =
+      'position:fixed;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;' +
+      'background:transparent;overflow:visible;pointer-events:none;z-index:2147483647;';
+    document.body.appendChild(container);
+    container.showPopover?.();
+    this.hintOverlay = container;
   }
 
   private showHints() {
     const elements = this.getClickableElements();
     if (elements.length === 0) {
       // Nothing to label: close hint mode rather than swallow every key waiting for a hint.
+      const wasScoped = this.scope !== null;
       this.deactivate();
-      this.showNotice('No clickable elements found');
+      if (!wasScoped) this.showNotice('No clickable elements found');
       return;
     }
 
@@ -278,9 +357,7 @@ export class LinkHints {
     this.hints.clear();
 
     if (this.hintOverlay) this.hintOverlay.remove();
-    this.hintOverlay = document.createElement('div');
-    this.hintOverlay.className = 'easy-nav-hints-container';
-    document.body.appendChild(this.hintOverlay);
+    this.createHintContainer();
 
     clickableElements.forEach((item) => {
       this.hints.set(item.hint, item);
@@ -322,14 +399,37 @@ export class LinkHints {
       return;
     }
 
-    if (el.click) {
-      el.click();
-    } else {
-      el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
-    }
+    // If this click opens a menu, dropdown or sidebar, label what's inside it.
+    const watch = prepareMenuWatch(
+      el,
+      () => this.listPossibleTargets(),
+      (candidate) => this.isClickable(candidate)
+    );
+    void clickLikeMouse(el);
+    this.cancelMenuWatch = watch((items) => {
+      this.cancelMenuWatch = null;
+      if (items.length > 0) this.showOpenedHints(items);
+    });
+  }
+
+  private showOpenedHints(items: HTMLElement[]) {
+    this.active = true;
+    this.currentInput = '';
+    this.scope = new Set(items);
+    this.showHints();
+  }
+
+  private stopMenuWatch() {
+    this.cancelMenuWatch?.();
+    this.cancelMenuWatch = null;
   }
 
   handleKey(event: KeyboardEvent): boolean {
+    // The user moved on before anything opened: don't pop labels up under their next keys.
+    if (this.cancelMenuWatch && !event.repeat) {
+      this.stopMenuWatch();
+    }
+
     if (!this.active) {
       if (event.key.toLowerCase() === this.settings.activationKey.toLowerCase() && !event.ctrlKey && !event.metaKey) {
         event.preventDefault();
@@ -397,9 +497,7 @@ export class LinkHints {
     );
 
     if (matching.length > 0) {
-      this.hintOverlay = document.createElement('div');
-      this.hintOverlay.className = 'easy-nav-hints-container';
-      document.body.appendChild(this.hintOverlay);
+      this.createHintContainer();
       matching.forEach(([h, item]) => this.createHintOverlay(h, item.rect));
     }
   }
@@ -412,6 +510,8 @@ export class LinkHints {
   }
 
   deactivate() {
+    this.stopMenuWatch();
+    this.scope = null;
     this.active = false;
     this.currentInput = '';
     this.hideHints(true);

@@ -119,7 +119,7 @@ function handleKeyDown(event: KeyboardEvent) {
       // Show visual feedback
       const indicator = document.createElement('div');
       indicator.textContent = 'Easy Nav Activated';
-      indicator.style.cssText = 'position:fixed;top:10px;right:10px;background:#667eea;color:white;padding:10px 20px;border-radius:5px;z-index:999999;font-family:sans-serif;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,0.3);';
+      indicator.style.cssText = 'position:fixed;top:10px;right:10px;background:#667eea;color:white;padding:10px 20px;border-radius:5px;z-index:999999;font-family:sans-serif;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,0.3);pointer-events:none;';
       document.body.appendChild(indicator);
       setTimeout(() => indicator.remove(), 2000);
     }
@@ -138,6 +138,10 @@ function handleKeyDown(event: KeyboardEvent) {
   // If a feature is active, give it priority to handle all keys
   if (currentFeature === 'linkHints' && linkHintsInstance) {
     const handled = linkHintsInstance.handleKey(event);
+    // The key may have cancelled a pending menu watch: free it for the other features.
+    if (!linkHintsInstance.isActive) {
+      currentFeature = null;
+    }
     if (handled) {
       // Prevent event from propagating to page
       event.preventDefault();
