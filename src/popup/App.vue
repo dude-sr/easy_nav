@@ -94,6 +94,15 @@
           <strong>Link Hints:</strong> Press <kbd>{{ settings.linkHints.activationKey.toUpperCase() }}</kbd> (when active) to show hints
         </div>
         <div class="info-item">
+          <strong>Open in New Tab:</strong> Press <kbd>O</kbd> (when active), then type a link's hint
+        </div>
+        <div class="info-item">
+          <strong>Copy Link:</strong> Press <kbd>C</kbd> (when active), then type a link's hint
+        </div>
+        <div class="info-item">
+          <strong>Scroll Picker:</strong> Press <kbd>S</kbd> (when active), type an area's hint, then scroll with <kbd>J</kbd>/<kbd>K</kbd> or <kbd>D</kbd>/<kbd>U</kbd>
+        </div>
+        <div class="info-item">
           <strong>Command Palette:</strong> Press <kbd>{{ settings.commandPalette.activationKey.toUpperCase() }}</kbd> (when active) to open
         </div>
         <div class="info-item">
