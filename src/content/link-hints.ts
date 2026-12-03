@@ -1,6 +1,7 @@
 import type { ClickableElement } from '@/shared/types';
 import { getSettings } from '@/shared/storage';
 import { clickLikeMouse } from './click';
+import { copyText } from './clipboard';
 import { findTextField, focusForTyping } from './editable';
 import { isReachable, prepareMenuWatch } from './opened-menu';
 
@@ -16,8 +17,20 @@ const CONTAINER_ROLES = new Set([
 ]);
 const SVG_TAGS = new Set(['svg', 'path', 'circle', 'rect', 'g', 'polygon', 'polyline', 'line', 'ellipse']);
 
+// What choosing a hint does: click the element, open its link in a new tab, or copy the link.
+type HintMode = 'click' | 'newTab' | 'copy';
+const LINK_ACTION_KEYS: Record<string, HintMode> = { o: 'newTab', c: 'copy' };
+
+/** A link with an address of its own, which can be opened elsewhere or copied. */
+function hasLinkAddress(el: HTMLElement): boolean {
+  if (!(el instanceof HTMLAnchorElement)) return false;
+  const raw = el.getAttribute('href')?.trim().toLowerCase();
+  return !!raw && raw !== '#' && !raw.startsWith('javascript:');
+}
+
 export class LinkHints {
   private active = false;
+  private mode: HintMode = 'click';
   private hints: Map<string, ClickableElement> = new Map();
   private hintOverlay: HTMLElement | null = null;
   private currentInput = '';
@@ -277,6 +290,10 @@ export class LinkHints {
     if (scope) {
       candidates = candidates.filter((el) => scope.has(el) && isReachable(el));
     }
+    if (this.mode !== 'click') {
+      // Filter before deduplicating, so a clickable card doesn't hide the link inside it.
+      candidates = candidates.filter(hasLinkAddress);
+    }
     const all = candidates;
     candidates = candidates.filter((el) => !this.isContainer(el, all));
     candidates = this.deduplicateByAncestry(candidates);
@@ -348,8 +365,11 @@ export class LinkHints {
     if (elements.length === 0) {
       // Nothing to label: close hint mode rather than swallow every key waiting for a hint.
       const wasScoped = this.scope !== null;
+      const mode = this.mode;
       this.deactivate();
-      if (!wasScoped) this.showNotice('No clickable elements found');
+      if (!wasScoped) {
+        this.showNotice(mode === 'click' ? 'No clickable elements found' : 'No links found');
+      }
       return;
     }
 
@@ -369,7 +389,7 @@ export class LinkHints {
     const notice = document.createElement('div');
     notice.className = 'easy-nav-notice';
     notice.textContent = message;
-    notice.style.cssText = 'position:fixed;top:10px;right:10px;background:#333;color:white;padding:10px 20px;border-radius:5px;z-index:999999;font-family:sans-serif;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,0.3);pointer-events:none;';
+    notice.style.cssText = 'position:fixed;top:10px;right:10px;background:#333;color:white;padding:10px 20px;border-radius:5px;z-index:999999;font-family:sans-serif;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,0.3);pointer-events:none;max-width:60vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;';
     document.body.appendChild(notice);
     setTimeout(() => notice.remove(), 2000);
   }
@@ -386,11 +406,22 @@ export class LinkHints {
     }
   }
 
-  private clickElement(hint: string) {
+  private chooseHint(hint: string) {
     const item = this.hints.get(hint);
     if (!item) return;
     const el = item.element;
+    const mode = this.mode;
     this.deactivate();
+
+    if (mode !== 'click') {
+      const { href } = el as HTMLAnchorElement;
+      if (mode === 'newTab') {
+        window.open(href, '_blank', 'noopener');
+      } else {
+        void this.copyLink(href);
+      }
+      return;
+    }
 
     // click() doesn't put the cursor in a text field, so focus it directly.
     const textField = findTextField(el);
@@ -412,6 +443,11 @@ export class LinkHints {
     });
   }
 
+  private async copyLink(href: string) {
+    const copied = await copyText(href);
+    this.showNotice(copied ? `Link copied: ${href}` : 'Could not copy the link');
+  }
+
   private showOpenedHints(items: HTMLElement[]) {
     this.active = true;
     this.currentInput = '';
@@ -431,13 +467,20 @@ export class LinkHints {
     }
 
     if (!this.active) {
-      if (event.key.toLowerCase() === this.settings.activationKey.toLowerCase() && !event.ctrlKey && !event.metaKey) {
-        event.preventDefault();
-        event.stopPropagation();
-        this.activate();
-        return true;
+      // Ctrl/Cmd combinations, such as Ctrl+C, stay with the browser.
+      if (event.ctrlKey || event.metaKey) return false;
+      const key = event.key.toLowerCase();
+      let mode: HintMode | undefined;
+      if (key === this.settings.activationKey.toLowerCase()) {
+        mode = 'click';
+      } else if (!event.altKey) {
+        mode = LINK_ACTION_KEYS[key];
       }
-      return false;
+      if (!mode) return false;
+      event.preventDefault();
+      event.stopPropagation();
+      this.activate(mode);
+      return true;
     }
 
     if (event.key === 'Escape') {
@@ -465,7 +508,7 @@ export class LinkHints {
       );
 
       if (matching.length === 1) {
-        this.clickElement(matching[0]);
+        this.chooseHint(matching[0]);
       } else if (matching.length === 0) {
         this.currentInput = '';
         this.hideHints(true);
@@ -502,7 +545,8 @@ export class LinkHints {
     }
   }
 
-  activate() {
+  activate(mode: HintMode = 'click') {
+    this.mode = mode;
     this.active = true;
     this.currentInput = '';
     this.loadSettings();
@@ -512,6 +556,7 @@ export class LinkHints {
   deactivate() {
     this.stopMenuWatch();
     this.scope = null;
+    this.mode = 'click';
     this.active = false;
     this.currentInput = '';
     this.hideHints(true);

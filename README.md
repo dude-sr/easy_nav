@@ -5,10 +5,12 @@ A cross-browser (Chrome/Firefox) keyboard navigation extension that helps users 
 ## Features
 
 ### Navigation Mode
-Press `Alt+K` to toggle navigation mode on/off. A brief on-screen indicator confirms activation. While active, the keys below trigger the extension's features instead of the page's default behavior; `Escape` exits navigation mode (and cancels any active feature) at any time.
+Press `Alt+K` to toggle navigation mode on/off. A brief on-screen indicator confirms activation. While active, the keys below trigger the extension's features instead of the page's default behavior; `Escape` exits navigation mode (and cancels any active feature) at any time. Clicking into a text field with the mouse also leaves navigation mode, so what you type goes into the field.
 
 ### Link Hints (`f`)
 Overlays a keyboard-reachable hint (e.g. `a`, `b`, `aa`) on every clickable element in the viewport — links, buttons, inputs, `<summary>` toggles, rich text editors (`contenteditable`), and elements with interactive ARIA roles or `tabindex`. Type the hint's letters to click that element.
+- `o` labels only links, and typing a hint opens that link in a new tab
+- `c` labels only links, and typing a hint copies that link's address to the clipboard
 - Picking a text field (text-like input, textarea, or rich text editor) puts the cursor at the end of its content and leaves navigation mode, so you can start typing right away. A focusable wrapper around a single text field (e.g. a `tabindex` div around a search box) focuses that field.
 - If the picked element opens a menu, dropdown, sidebar or dialog, hints appear on its contents by themselves (waiting up to about a second for it to appear). `Esc` dismisses them, as does a mouse click; pressing a key before they appear cancels them. Content added to the page flow, toasts, tab switches and page changes don't trigger this, and neither do menus that open only on mouse hover
 - Picking a hint sends the same events as a mouse click (`pointerdown`, `mousedown`, `pointerup`, `mouseup`, `click`)
@@ -66,9 +68,10 @@ This will watch for file changes and rebuild automatically.
 
 1. **Activate Navigation Mode**: Press `Alt+K` to activate navigation mode
 2. **Link Hints**: While in navigation mode, press `f` (or your configured key) to show hints on clickable elements, then type the hint letters to navigate
-3. **Command Palette**: While in navigation mode, press `p` (or your configured key) to open the command palette
-4. **Scroll Picker**: While in navigation mode, press `s` to label scrollable regions, then type a hint to lock scrolling to it (`j`/`k`/`d`/`u` to scroll)
-5. **Exit**: Press `Escape` to exit navigation mode or cancel any active feature
+3. **Link actions**: While in navigation mode, press `o` to open a link in a new tab, or `c` to copy a link, then type the link's hint
+4. **Command Palette**: While in navigation mode, press `p` (or your configured key) to open the command palette
+5. **Scroll Picker**: While in navigation mode, press `s` to label scrollable regions, then type a hint to lock scrolling to it (`j`/`k`/`d`/`u` to scroll)
+6. **Exit**: Press `Escape` to exit navigation mode or cancel any active feature
 
 ## Configuration
 

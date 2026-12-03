@@ -9,6 +9,7 @@ import { LinkHints } from './link-hints';
 import { CommandPalette } from './command-palette';
 import { Shortcuts } from './shortcuts';
 import { ScrollPicker } from './scroll-picker';
+import { isTextEditable } from './editable';
 import type { FeatureFlags } from '@/shared/types';
 import '@/styles/content.css';
 
@@ -214,6 +215,22 @@ function handleKeyDown(event: KeyboardEvent) {
   }
 }
 
+// Clicking into a text field means the user wants to type: leave navigation mode, or
+// letters such as f, o and c would be taken as commands.
+function handleMouseDown(event: MouseEvent) {
+  if (!isActivated || !event.isTrusted) return;
+  const target = event.composedPath()[0];
+  if (!(target instanceof Element) || !isTextEditable(target)) return;
+  // The extension's own inputs, such as the palette's search box, don't count.
+  if (target.closest('[class^="easy-nav"]')) return;
+
+  isActivated = false;
+  currentFeature = null;
+  if (linkHintsInstance?.isActive) linkHintsInstance.deactivate();
+  if (commandPaletteInstance?.isActive) commandPaletteInstance.deactivate();
+  scrollPickerInstance?.deactivate();
+}
+
 // Listen for settings changes
 onSettingsChanged(async (settings) => {
   featureFlags = {
@@ -244,6 +261,7 @@ async function init() {
     // Add event listener with capture phase for early interception
     // Also add to window for better compatibility
     window.addEventListener('keydown', handleKeyDown, true);
+    window.addEventListener('mousedown', handleMouseDown, true);
     document.addEventListener('keydown', handleKeyDown, true);
     
     // DEBUG: Log ALL keydown events to see what's happening
